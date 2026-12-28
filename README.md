@@ -1,6 +1,6 @@
 # codex-performance-usage
 
-**Codex-Performance & usage** 是为喜欢 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 底部「性能与用量」状态栏、也想在 Codex 里用上同款体验的人做的。
+**Codex-Performance & usage** 是为喜欢 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 底部「性能与用量」状态栏、也想在 Codex 里用上同款体验的人做的。
 
 会话速度、Token 用量、本聊周耗估算和上下文占用都在输入框旁，平时扫一眼就能看到，想细看时点一下。读数就在手边，聊天也更顺手。界面默认使用简体中文。
 
