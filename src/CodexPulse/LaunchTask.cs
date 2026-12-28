@@ -2,8 +2,7 @@ using System.Diagnostics.Eventing.Reader;
 using System.Security.Principal;
 namespace CodexPulse;
 
-// Opt-in per Windows user. Let Task Scheduler watch package activation rather
-// than keeping a background process or editing the Codex shortcut.
+// Let Task Scheduler watch package activation for the current Windows user.
 internal static class LaunchTask
 {
     internal const string Caption="随 Codex 启动";
@@ -12,6 +11,13 @@ internal static class LaunchTask
     const string Channel="Microsoft-Windows-AppModel-Runtime/Admin";
     const string Filter="*[System[EventID=201] and EventData[Data[@Name='ApplicationName']='OpenAI.Codex_2p2nqsd0c76g0!App' and (Data[@Name='ImageName']='ChatGPT.exe' or Data[@Name='ImageName']='Codex.exe')]]";
     const string Subscription="<QueryList><Query Id='0' Path='"+Channel+"'><Select Path='"+Channel+"'>"+Filter+"</Select></Query></QueryList>";
+    internal static void EnableOnFirstRun()
+    {
+        if (!Preferences.TryInitialize()) return;
+        try { Configure(true, firstRun: true); }
+        catch (Exception error) { System.Diagnostics.Debug.WriteLine(error); }
+    }
+
     internal static bool Enabled(){
         try{return Configure(null);}
         catch(Exception){return false;}
@@ -23,7 +29,7 @@ internal static class LaunchTask
             return Enabled();
         }
     }
-    internal static bool Configure(bool? wanted){
+    internal static bool Configure(bool? wanted, bool firstRun = false){
         using var identity=WindowsIdentity.GetCurrent();
         string sid=identity.User?.Value??throw new InvalidOperationException("无法识别当前 Windows 用户。");
         string name="Y001 Codex Pulse - "+sid;
@@ -39,6 +45,7 @@ internal static class LaunchTask
             if((def.RegistrationInfo.Description!=Description && def.RegistrationInfo.Description!=LegacyDescription) || def.Actions.Count!=1 ||
                def.Actions.Item(1).Type!=0 || def.Actions.Item(1).Arguments!="--follow")
                 throw new InvalidOperationException("存在同名的其他计划任务，已保留原设置。");
+            if(firstRun)return false;
             if(wanted==null)return previous.Enabled && def.Triggers.Count==1 &&
                 def.Triggers.Item(1).Type==0 && def.Triggers.Item(1).Enabled &&
                 string.Equals((string)def.Actions.Item(1).Path,exe,StringComparison.OrdinalIgnoreCase);

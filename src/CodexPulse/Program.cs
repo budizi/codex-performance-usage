@@ -37,8 +37,12 @@ static class Program
         try
         {
             if (args is ["--follow-status"]) return LaunchTask.Configure(null) ? 0 : 3;
-            if (args is ["--enable-follow"]) return LaunchTask.Configure(true) ? 0 : 1;
-            if (args is ["--disable-follow"]) return LaunchTask.Configure(false) ? 1 : 0;
+            if (args is ["--enable-follow"] or ["--disable-follow"])
+            {
+                Preferences.TryInitialize();
+                bool enable = args[0] == "--enable-follow";
+                return LaunchTask.Configure(enable) == enable ? 0 : 1;
+            }
             if (args is ["--follow-proof"]) return Embedded.FollowProof();
             if (args is ["--mount-proof"])
             {
@@ -92,6 +96,7 @@ static class Program
                     Embedded.Follow(signals);
                 else
                 {
+                    LaunchTask.EnableOnFirstRun();
                     var host = Host.Find();
                     if (args is ["--welcome"] || host.handle == 0 || Host.IsIconic(host.handle) || !signals.Attach(host, null))
                         signals.ShowSetup();

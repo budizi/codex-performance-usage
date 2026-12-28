@@ -10,8 +10,8 @@
 
 | 下载包 | 适合 |
 | --- | --- |
-| `codex-performance-usage-1.0.0-win-x64.zip` | **推荐。** 内含所需的 .NET 运行时，解压即可运行。 |
-| `codex-performance-usage-1.0.0-win-x64-lite.zip` | 已安装 [.NET 10 Desktop Runtime（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)，希望下载更小的文件。 |
+| `codex-performance-usage-1.0.1-win-x64.zip` | **推荐。** 内含所需的 .NET 运行时，解压即可运行。 |
+| `codex-performance-usage-1.0.1-win-x64-lite.zip` | 已安装 [.NET 10 Desktop Runtime（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)，希望下载更小的文件。 |
 
 1. 将整个 ZIP 解压到一个可写的本地文件夹。
 2. 打开 Codex 桌面端的本地聊天，双击解压目录内的 **CodexPerformanceUsage.exe**。
@@ -29,7 +29,9 @@
 
 再次单击、点击外部或切换会话可关闭详情。按住底栏约 0.2 秒后可水平拖动，松手保存位置。空间不足时底栏会缩为图标，失焦或最小化时会隐藏。明暗主题默认跟随 Windows。
 
-「随 Codex 启动」默认为关闭。开启后，当前 Windows 用户的计划任务会在兼容的商店版 Codex 启动时运行底栏，主窗口关闭后退出。移动文件夹或卸载前可关闭该设置。
+首次手动运行时，程序会为当前 Windows 用户默认开启「随 Codex 启动」。之后打开兼容的 Microsoft Store 版 Codex，底栏会自动启动，Codex 主窗口关闭后退出。
+
+在设置页或底栏右键菜单取消勾选即可关闭。程序会保留已有安装的选择。若 Windows 阻止注册任务，仍可手动运行。移动文件夹或卸载前，可先在原目录关闭随启。
 
 ## 数据与估算
 

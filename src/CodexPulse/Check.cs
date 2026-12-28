@@ -257,8 +257,30 @@ static class Check
         }
     }
 
+    static void FirstRunPreferences()
+    {
+        var directory = Directory.CreateTempSubdirectory("codex-performance-usage-");
+        var path = Path.Combine(directory.FullName, "preferences.json");
+        try
+        {
+            Require(Preferences.TryInitialize(path) && File.Exists(path), "首开写入偏好后才注册随启任务");
+            Require(!Preferences.TryInitialize(path), "已有偏好时不重复执行随启初始化");
+            const string legacy = """{"Theme":"深色","Overlay":false,"ComposerOffset":80}""";
+            File.WriteAllText(path, legacy);
+            Require(!Preferences.TryInitialize(path) && File.ReadAllText(path) == legacy, "旧版偏好原样保留");
+            Require(!Preferences.TryInitialize(Path.Combine(directory.FullName, "missing", "preferences.json")),
+                "无法写入偏好时仍保留手动运行");
+        }
+        finally
+        {
+            File.Delete(path);
+            directory.Delete();
+        }
+    }
+
     internal static void Regression()
     {
+        FirstRunPreferences();
         var home=Catalog.DataHome(@"D:\sample 桌面\.codex");
         Require(Catalog.SessionFile(home,@"\\?\D:\sample 桌面\.codex\sessions\one.jsonl")!=null &&
             Catalog.SessionFile(home,home+@"\archived_sessions\old.jsonl")!=null &&

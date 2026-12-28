@@ -24,6 +24,13 @@ sealed class Preferences
         return prefs;
     }
 
+    // A saved file identifies an existing installation, even when created by a prior version.
+    internal static bool TryInitialize(string? path = null)
+    {
+        path ??= FileName;
+        return !File.Exists(path) && Write(new(), path, overwrite: false);
+    }
+
     public static Preferences Load()
     {
         try
@@ -49,13 +56,13 @@ sealed class Preferences
 
     public void Flush() => pendingWrite.GetAwaiter().GetResult();
 
-    static bool Write(Preferences snapshot, string destination)
+    static bool Write(Preferences snapshot, string destination, bool overwrite = true)
     {
         string pending = $"{destination}.{Guid.NewGuid():N}.tmp";
         try
         {
             File.WriteAllText(pending, JsonSerializer.Serialize(snapshot));
-            File.Move(pending, destination, overwrite: true);
+            File.Move(pending, destination, overwrite);
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

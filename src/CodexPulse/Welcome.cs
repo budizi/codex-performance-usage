@@ -24,7 +24,7 @@ sealed class Welcome : StackPanel
         var body = Stack();
         body.Margin = new(24);
         Children.Add(body);
-        string version = typeof(Program).Assembly.GetName().Version?.ToString(2) ?? "";
+        string version = typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "";
         body.Children.Add(Pair(T(Program.Name, 23, Ink, true), T(version, 12, Muted)));
         body.Children.Add(Gap(9));
         body.Children.Add(T("在 Codex 输入框查看速度、用量和上下文。", 13, Muted));
