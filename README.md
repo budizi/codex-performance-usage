@@ -1,6 +1,8 @@
 # codex-performance-usage
 
-**Codex-Performance & usage** 是一款默认使用简体中文的 Codex 桌面端底栏。受 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的「性能与用量」启发，它在输入框旁显示会话速度、Token 用量、本聊周耗估算和上下文占用。点按任一读数即可查看详情。
+**Codex-Performance & usage** 是为喜欢 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 底部「性能与用量」状态栏、也想在 Codex 里用上同款体验的人做的。
+
+会话速度、Token 用量、本聊周耗估算和上下文占用都在输入框旁，平时扫一眼就能看到，想细看时点一下。读数就在手边，聊天也更顺手。界面默认使用简体中文。
 
 ## 下载与运行
 
