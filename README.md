@@ -1,6 +1,6 @@
 # codex-performance-usage
 
-**Codex-Performance & usage** 是一个默认使用简体中文的 Codex 桌面端性能与用量底栏。受 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的「性能与用量」启发，把会话统计、Token 用量和上下文占用放在 Codex 输入框旁。当前版本提供简体中文界面，无需安装 DeepSeek Harness。
+**Codex-Performance & usage** 是一款默认使用简体中文的 Codex 桌面端底栏。受 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的「性能与用量」启发，它在输入框旁显示会话速度、Token 用量、本聊周耗估算和上下文占用。点按任一读数即可查看详情。
 
 ## 下载与运行
 
@@ -35,7 +35,7 @@
 - 周耗是本聊天对整周额度的估算。程序用本机其他会话的额度跳点校准比例，其他聊天的消耗不会计入当前聊天。缺少样本或有效快照时显示「—」。跨设备、共享额度或缺失记录都会影响估算。
 - 上下文类别基于本机日志分词。报告中的「≈」表示估算，记录缺少数据时会显示「—」。
 
-## 构建与来源
+## 构建
 
 使用 PowerShell 7.2+ 和 .NET 10 SDK。发布目录须为空，`-SelfContained` 会把运行时随程序打包。
 
@@ -44,8 +44,10 @@
 ./build.ps1 -Destination ./publish/win-x64-lite
 ```
 
-本项目从 [Codex Pulse v0.3.10](https://github.com/asthefool/codex-pulse/tree/1ff9ab13b9f0e4c03c10aff41019e4127ab0fd8d) 的 Windows 应用改造而来，沿用其部分会话采集、日志解析、窗口挂载和 WPF 代码，保留 [MIT 许可和版权声明](LICENSE)。三段底栏的读数组织与交互受 DeepSeek Harness 启发，由本项目实现，未引入 DSH 源码或资源。这是第三方项目。
-
-o200k_base 词表保留 [上游许可](https://github.com/budizi/codex-performance-usage/blob/main/src/CodexPulse/tiktoken-LICENSE.txt)。自包含发布包另附 .NET 运行时许可。
-
 [浅色校样](https://github.com/budizi/codex-performance-usage/blob/main/proof/light-100.png) · [深色校样](https://github.com/budizi/codex-performance-usage/blob/main/proof/dark-125.png)
+
+## 来源与许可
+
+本项目基于 [Codex Pulse v0.3.10](https://github.com/asthefool/codex-pulse/tree/1ff9ab13b9f0e4c03c10aff41019e4127ab0fd8d) 的 Windows 应用改造，沿用其中的部分会话采集、日志解析、窗口挂载和 WPF 代码，并保留原版权声明和 [MIT 许可](LICENSE)。
+
+三段底栏由本项目实现，DeepSeek Harness 提供了读数组织与交互的灵感。o200k_base 词表保留 [上游许可](https://github.com/budizi/codex-performance-usage/blob/main/src/CodexPulse/tiktoken-LICENSE.txt)。自包含发布包另附 .NET 运行时许可。
