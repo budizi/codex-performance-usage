@@ -5,11 +5,11 @@
 <p align="center"><strong>Codex的DSH底部性能与用量状态栏</strong></p>
 <p align="center">界面移植自 <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> 底部状态栏，让 Codex 看着也很舒服。</p>
 <p align="center">
-  <strong><a href="https://github.com/budizi/codex-performance-usage/releases/download/v2.0.1/codex-performance-usage-2.0.1-win-x64.zip">下载 v2.0.1 便携 ZIP · Windows x64 · 556 KiB</a></strong>
-  · <a href="https://github.com/budizi/codex-performance-usage/releases/tag/v2.0.1">更新说明与校验文件</a>
+  <strong><a href="https://github.com/budizi/codex-performance-usage/releases/download/v2.0.2/codex-performance-usage-2.0.2-win-x64.zip">下载 v2.0.2 便携 ZIP · Windows x64 · 558 KiB</a></strong>
+  · <a href="https://github.com/budizi/codex-performance-usage/releases/tag/v2.0.2">更新说明与校验文件</a>
   · <a href="native/README.zh.md">使用与移除</a>
 </p>
-<p align="center"><strong>打开 ZIP，只需把 <code>CodexPerformanceUsage.exe</code> 拖到固定文件夹，双击即可使用。</strong><br>主程序仅 636.5 KiB，无需安装，无需解压其他文件。</p>
+<p align="center"><strong>打开 ZIP，只需把 <code>CodexPerformanceUsage.exe</code> 拖到固定文件夹，双击即可使用。</strong><br>主程序仅 646 KiB，无需安装，无需解压其他文件。</p>
 
 <p align="center">
   <picture>
@@ -22,6 +22,8 @@
 
 在 Codex 输入框旁查看回复速度、Token 用量、缓存命中率和上下文占用。底栏使用 Rust 和 Windows 原生窗口重新绘制，无需安装 .NET。切到其他应用时自动隐藏，空间不足时先精简为图标。
 
+**v2.0.2 修复了图片预览时底栏移位、反复闪现的问题。** 打开聊天里的图片时，底栏和详情卡会暂时隐藏。关闭预览后，底栏会回到输入框旁。
+
 ## 开始使用
 
 适用于 **Windows 11 x64** 上的 Microsoft Store 版 Codex 本地聊天。
@@ -30,11 +32,11 @@
 2. 打开下载的 ZIP，把 `CodexPerformanceUsage.exe` 拖到固定文件夹，例如 `E:\Apps\CodexPerformanceUsage`。
 3. 双击拖出的 EXE，切回 Codex，底栏就会出现在输入框旁。
 
-| v2.0.1 文件大小 | 体积 |
+| v2.0.2 文件大小 | 体积 |
 | --- | ---: |
-| ZIP 下载包 | 约 556 KiB |
-| 仅拖出主程序即可运行 | **636.5 KiB** |
-| 完整解压，含主程序、说明与许可 | 约 3.12 MiB |
+| ZIP 下载包 | 约 558 KiB |
+| 仅拖出主程序即可运行 | **646 KiB** |
+| 完整解压，含主程序、说明与许可 | 约 3.13 MiB |
 
 以上均不含运行时生成的额度缓存。分享时请保留完整 ZIP。
 
