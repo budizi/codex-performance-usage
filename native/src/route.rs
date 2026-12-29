@@ -1226,7 +1226,7 @@ mod tests {
         let mut select = |name: &str| writeln!(log, "{}", owner_line(ts(), name, "1")).unwrap();
         select(&format!("/local/{a}"));
         let feed = std::sync::Arc::new(crate::Feed::default());
-        let tx = crate::start_workers(0, feed.clone(), true);
+        let tx = crate::start_workers(0, feed.clone(), true).target;
         tx.send(Some((1, 42))).unwrap();
         let wait = |id: Option<&str>, total: Option<u64>| {
             for _ in 0..150 {

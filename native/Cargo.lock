@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "codex-performance-usage"
-version = "2.0.1"
+version = "2.0.2-rc.1"
 dependencies = [
  "memchr",
  "serde_json",

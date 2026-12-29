@@ -1,16 +1,22 @@
 use std::sync::atomic::{AtomicIsize, Ordering};
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 static BAR: AtomicIsize = AtomicIsize::new(0);
+const RECHECK_COMPOSER: u32 = WM_APP + 3;
 unsafe extern "system" fn on_focus(
     _: HWINEVENTHOOK,
-    _: u32,
+    event: u32,
     _: HWND,
     _: i32,
     _: i32,
     _: u32,
     _: u32,
 ) {
-    changed(BAR.load(Ordering::Relaxed));
+    let bar = BAR.load(Ordering::Relaxed);
+    if event == EVENT_OBJECT_FOCUS && bar != 0 {
+        PostMessageW(bar as HWND, RECHECK_COMPOSER, 0, 0);
+    } else {
+        changed(bar);
+    }
 }
 use super::*;
 use std::{
@@ -176,6 +182,35 @@ fn hit(x: i32, d: &Display) -> i32 {
     d.edges.iter().position(|e| x < *e).map_or(-1, |i| i as i32)
 }
 
+fn active_placement(
+    anchor: Option<(Target, Placement, Instant)>,
+    key: Target,
+    r: RECT,
+    dpi: u32,
+    elapsed: Duration,
+    floating: bool,
+) -> Option<Placement> {
+    let (target, placement, at) = anchor?;
+    if target != key || at.elapsed() >= Duration::from_secs(6) {
+        return None;
+    }
+    match placement {
+        Placement::Anchored(s)
+            if s.dpi == dpi
+                && s.x >= r.left
+                && s.x.saturating_add(s.width) <= r.right
+                && s.y >= r.top
+                && s.y < r.bottom =>
+        {
+            Some(placement)
+        }
+        Placement::Floating if floating || elapsed >= Duration::from_millis(1300) => {
+            Some(placement)
+        }
+        _ => None,
+    }
+}
+
 fn fit_slot(mut s: Slot, area: RECT, height: i32) -> Option<Slot> {
     let left = s.x.max(area.left);
     let end = s.x.checked_add(s.width)?.min(area.right);
@@ -307,11 +342,12 @@ fn diagnose() {
             "已找到本地记录，但暂时无法读取或核对。\n请确认当前用户有读取权限，稍后重新打开聊天。",
         );
     } else {
-        let slot = host::Locator::new().and_then(|mut worker| worker.locate(hwnd));
+        let slot = host::Locator::new().and_then(|mut worker| worker.locate(hwnd, false));
         report(match slot {
-            Some(s) if s.width < (72 * s.dpi as i32 + 48)/96 =>
+            Some(Placement::Anchored(s)) if s.width < (72 * s.dpi as i32 + 48)/96 =>
                 "输入框下方没有足够空间，底栏已暂时隐藏。\n请加宽 Codex 窗口或收起侧栏。",
-            None => "聊天记录可读取，但未能定位输入框。\n请回到聊天页面，检查窗口下部的备用位置。若仍未显示，请还原窗口后重试。",
+            None => "未找到可见的聊天输入框，底栏已暂时隐藏。\n请关闭图片预览或对话框，回到聊天页面后重试。",
+            Some(Placement::Floating) => "输入框布局发生变化，请检查窗口下部的备用位置。",
             _ => "底栏已运行，当前聊天记录可读取。\n请切回 Codex 查看输入框下方。窗口较窄时只显示图标。",
         });
     }
@@ -467,10 +503,19 @@ pub fn run(cmd: &str) {
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
             )
         };
+        let mut focus_hook: HWINEVENTHOOK = null_mut();
         let mut interval = 300;
         SetTimer(bar, 1, interval, None);
         PostMessageW(bar, WM_APP + 1, 0, 0);
         while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+            if msg.message == RECHECK_COMPOSER {
+                if let (Some(k), Some(workers)) = (active, &tx) {
+                    if GetForegroundWindow() as isize == k.0 {
+                        let _ = workers.locate.send(LocateRequest::Focus);
+                    }
+                }
+                continue;
+            }
             if !matches!(msg.message, WM_TIMER | WM_APP..=0x8002) {
                 TranslateMessage(&msg);
                 DispatchMessageW(&msg);
@@ -528,6 +573,23 @@ pub fn run(cmd: &str) {
                 }
             }
             if key != active {
+                // In-document dialogs don't trigger EVENT_SYSTEM_FOREGROUND.
+                // Watch only the active Codex process, never the whole desktop.
+                if !focus_hook.is_null() {
+                    UnhookWinEvent(focus_hook);
+                    focus_hook = null_mut();
+                }
+                if let Some((_, pid)) = key {
+                    focus_hook = SetWinEventHook(
+                        EVENT_OBJECT_FOCUS,
+                        EVENT_OBJECT_FOCUS,
+                        null_mut(),
+                        Some(on_focus),
+                        pid,
+                        0,
+                        WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+                    );
+                }
                 active = key;
                 id = None;
                 d.hover = -1;
@@ -538,7 +600,7 @@ pub fn run(cmd: &str) {
                 *feed.live.lock().unwrap() = None;
                 *feed.anchor.lock().unwrap() = None;
                 if let Some(tx) = &tx {
-                    let _ = tx.send(key);
+                    let _ = tx.target.send(key);
                 }
             }
             let mut dirty = !visible || owner_changed;
@@ -554,7 +616,7 @@ pub fn run(cmd: &str) {
                     if last_rect != (0, 0, 0, 0) {
                         start = Instant::now();
                         *feed.anchor.lock().unwrap() = None;
-                        let _ = tx.as_ref().unwrap().send(key);
+                        let _ = tx.as_ref().unwrap().target.send(key);
                     }
                     last_rect = coords;
                 }
@@ -580,22 +642,12 @@ pub fn run(cmd: &str) {
                     data_changed = true;
                 }
                 ready = view.target == k && id.is_some() && IsIconic(h) == 0;
-                if !floating {
-                    if let Some((target, s, at)) = *feed.anchor.lock().unwrap() {
-                        if target == k
-                            && at.elapsed() < Duration::from_secs(6)
-                            && s.dpi == GetDpiForWindow(h)
-                            && s.x >= r.left
-                            && s.x + s.width <= r.right
-                            && s.y >= r.top
-                            && s.y < r.bottom
-                        {
-                            slot = Some(s)
-                        }
-                    }
-                    if slot.is_none() && start.elapsed() < Duration::from_millis(1300) {
-                        ready = false;
-                    }
+                let anchor = *feed.anchor.lock().unwrap();
+                match active_placement(anchor, k, r, GetDpiForWindow(h), start.elapsed(), floating)
+                {
+                    Some(Placement::Anchored(s)) => slot = Some(s),
+                    Some(Placement::Floating) => {}
+                    None => ready = false,
                 }
             } else if demo && !visible {
                 d.s = sample();
@@ -742,6 +794,9 @@ pub fn run(cmd: &str) {
             }
         }
         BAR.store(0, Ordering::Relaxed);
+        if !focus_hook.is_null() {
+            UnhookWinEvent(focus_hook);
+        }
         if !hook.is_null() {
             UnhookWinEvent(hook);
         }
@@ -754,6 +809,41 @@ pub fn run(cmd: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_timeout_never_revives_or_moves_bar() {
+        let key = (123, 45);
+        let r = RECT {
+            left: 98,
+            top: 60,
+            right: 1848,
+            bottom: 985,
+        };
+        let original = Placement::Anchored(Slot {
+            x: 820,
+            y: 922,
+            width: 474,
+            dpi: 120,
+        });
+        let now = Instant::now();
+        let resolve =
+            |anchor, ms| active_placement(anchor, key, r, 120, Duration::from_millis(ms), false);
+        assert_eq!(resolve(Some((key, original, now)), 0), Some(original));
+        for ms in [0, 1300, 1800, 6000, 120000] {
+            assert_eq!(resolve(None, ms), None);
+        }
+        assert_eq!(resolve(Some(((42, 45), original, now)), 2000), None);
+        assert_eq!(
+            resolve(Some((key, original, now - Duration::from_secs(7))), 9000),
+            None
+        );
+        assert_eq!(resolve(Some((key, original, now)), 120001), Some(original));
+        assert_eq!(resolve(Some((key, Placement::Floating, now)), 500), None);
+        assert_eq!(
+            resolve(Some((key, Placement::Floating, now)), 1400),
+            Some(Placement::Floating)
+        );
+    }
     #[test]
     fn follow_checks_immediately_and_stops_at_deadline() {
         let target = Some((123, 45));

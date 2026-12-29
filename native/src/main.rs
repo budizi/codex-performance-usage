@@ -13,6 +13,7 @@ mod quota;
 mod route;
 mod ui;
 
+use host::Placement;
 use model::{Slot, Stats};
 use std::{
     path::Path,
@@ -40,7 +41,7 @@ struct Frame {
 struct Feed {
     view: Mutex<Frame>,
     live: Mutex<Option<(Target, String, f64, Instant)>>,
-    anchor: Mutex<Option<(Target, Slot, Instant)>>,
+    anchor: Mutex<Option<(Target, Placement, Instant)>>,
 }
 fn changed(bar: isize) {
     if bar == 0 {
@@ -51,9 +52,21 @@ fn changed(bar: isize) {
     }
 }
 
-fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Option<Target>> {
+enum LocateRequest {
+    Target(Option<Target>),
+    Focus,
+}
+struct Workers {
+    target: mpsc::Sender<Option<Target>>,
+    locate: mpsc::Sender<LocateRequest>,
+}
+fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> Workers {
     let (tx, rx) = mpsc::channel::<Option<Target>>();
-    let (pos, updates) = mpsc::channel::<Option<Target>>();
+    let (pos, updates) = mpsc::channel::<LocateRequest>();
+    let workers = Workers {
+        target: tx,
+        locate: pos.clone(),
+    };
     {
         let f = feed.clone();
         thread::spawn(move || {
@@ -68,16 +81,17 @@ fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Op
             let mut pause = Duration::from_secs(60);
             loop {
                 match updates.recv_timeout(pause) {
-                    Ok(v) => {
-                        target = v;
-                        for v in updates.try_iter() {
-                            target = v
+                    Ok(first) => {
+                        for request in std::iter::once(first).chain(updates.try_iter()) {
+                            if let LocateRequest::Target(v) = request {
+                                target = v;
+                                reset_live = true;
+                                sample_due = Instant::now();
+                                stream = live::Window::default();
+                                *f.live.lock().unwrap() = None;
+                            }
                         }
                         due = Instant::now();
-                        reset_live = true;
-                        sample_due = due;
-                        stream = live::Window::default();
-                        *f.live.lock().unwrap() = None;
                     }
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,
                     _ => {}
@@ -91,8 +105,11 @@ fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Op
                     pause = Duration::from_millis(900);
                     continue;
                 }
-                if !floating && Instant::now() >= due {
-                    let slot = locator.as_mut().and_then(|l| l.locate(key.0));
+                if Instant::now() >= due {
+                    let slot = match locator.as_mut() {
+                        Some(l) => l.locate(key.0, floating),
+                        None => floating.then_some(Placement::Floating),
+                    };
                     let mut a = f.anchor.lock().unwrap();
                     if let Some(s) = slot {
                         let moved = a.as_ref().map(|(k, s, _)| (*k, *s)) != Some((key, s));
@@ -103,18 +120,13 @@ fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Op
                         }
                     } else {
                         interval = 900;
-                        if a.as_ref().is_some_and(|(k, _, t)| {
-                            *k != key || t.elapsed() > Duration::from_millis(1800)
-                        }) {
-                            *a = None;
+                        if a.take().is_some() {
                             changed(bar);
                         }
                     }
                     due = Instant::now() + Duration::from_millis(interval);
                 }
-                if !floating {
-                    pause = due.saturating_duration_since(Instant::now())
-                }
+                pause = due.saturating_duration_since(Instant::now());
                 let busy = {
                     let v = f.view.lock().unwrap();
                     if v.target == key && v.stats.busy && v.stats.complete {
@@ -168,7 +180,7 @@ fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Op
                     for v in rx.try_iter() {
                         target = v
                     }
-                    let _ = pos.send(target);
+                    let _ = pos.send(LocateRequest::Target(target));
                     last_check = None;
                     *feed.view.lock().unwrap() = Frame::default();
                 }
@@ -188,7 +200,7 @@ fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Op
                 let next = router.current(key.1);
                 if id != next {
                     if id.is_some() {
-                        let _ = pos.send(target);
+                        let _ = pos.send(LocateRequest::Target(target));
                     }
 
                     let old = reader.take();
@@ -268,7 +280,7 @@ fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Op
                 if out.stats.busy != stats.busy
                     || (stats.busy && out.stats.complete != stats.complete)
                 {
-                    let _ = pos.send(target);
+                    let _ = pos.send(LocateRequest::Target(target));
                 }
                 *out = Frame {
                     target: key,
@@ -279,7 +291,7 @@ fn start_workers(bar: isize, feed: Arc<Feed>, floating: bool) -> mpsc::Sender<Op
             }
         }
     });
-    tx
+    workers
 }
 
 fn sample() -> Stats {
@@ -329,7 +341,10 @@ fn probe(dest: &Path, key: Target, history: bool) -> Option<()> {
     while reader.advance(4 * 1024 * 1024).ok()? {}
     let s = reader.stats();
     let full = start.elapsed().as_micros();
-    let slot = host::Locator::new()?.locate(key.0);
+    let slot = match host::Locator::new()?.locate(key.0, false) {
+        Some(Placement::Anchored(slot)) => Some(slot),
+        _ => None,
+    };
     let others = if history {
         history::History::check(&id)
     } else {

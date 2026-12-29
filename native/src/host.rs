@@ -30,6 +30,36 @@ const CONTROL_TOOLS: [i32; 4] = [50000, 50006, 50003, 50002]; // Button, Image, 
 const BAR_HEIGHT_DIP: f64 = 26.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Placement {
+    Anchored(Slot),
+    Floating,
+}
+
+fn is_dialog(class: &str) -> bool {
+    class
+        .split_ascii_whitespace()
+        .any(|token| token == "codex-dialog")
+}
+
+// A missing editor is normal while a preview owns the document. Never infer
+// permission to float from the time since the last successful location.
+fn placement(
+    dialog: bool,
+    floating: bool,
+    slot: Option<Slot>,
+    unknown_layout: bool,
+) -> Option<Placement> {
+    if dialog {
+        None
+    } else if floating {
+        Some(Placement::Floating)
+    } else {
+        slot.map(Placement::Anchored)
+            .or(unknown_layout.then_some(Placement::Floating))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct ScreenPoint {
     x: i32,
     y: i32,
@@ -351,14 +381,20 @@ impl Locator {
         }
         value
     }
-    pub fn locate(&mut self, hwnd: isize) -> Option<Slot> {
+    pub fn locate(&mut self, hwnd: isize, floating: bool) -> Option<Placement> {
         let worker = self.0.as_mut()?;
-        let slot = worker.locate(hwnd);
+        let dialog = worker.dialog_open(hwnd);
+        worker.unknown_layout = false;
+        let slot = if floating || dialog {
+            None
+        } else {
+            worker.locate(hwnd)
+        };
         // A detached composer may still report its last nonempty bounds.
         if slot.is_none() {
             worker.body = None;
         }
-        slot
+        placement(dialog, floating, slot, worker.unknown_layout)
     }
 }
 impl Drop for Locator {
@@ -375,6 +411,8 @@ struct Worker {
     tool_cache: IUIAutomationCacheRequest,
     body: Option<IUIAutomationElement>,
     body_hwnd: isize,
+    dialog: Option<(isize, IUIAutomationElement)>,
+    unknown_layout: bool,
     turn: Option<IUIAutomationElement>,
 }
 
@@ -404,8 +442,39 @@ impl Worker {
             tool_cache,
             body: None,
             body_hwnd: 0,
+            dialog: None,
+            unknown_layout: false,
             turn: None,
         })
+    }
+
+    fn dialog_open(&mut self, hwnd: isize) -> bool {
+        // The preview is inside the same Chrome_WidgetWin_1. Keep checking the
+        // dialog itself when focus moves from the image to a toolbar button.
+        unsafe {
+            if self.dialog.as_ref().is_some_and(|(owner, el)| {
+                *owner == hwnd
+                    && el.CurrentIsOffscreen().is_ok_and(|off| !off.as_bool())
+                    && el
+                        .CurrentBoundingRectangle()
+                        .is_ok_and(|r| !rect_is_empty(r))
+            }) {
+                return true;
+            }
+            self.dialog = None;
+            let Ok(el) = self.automation.GetFocusedElement() else {
+                return false;
+            };
+            if GetForegroundWindow() as isize == hwnd
+                && el
+                    .CurrentClassName()
+                    .is_ok_and(|name| is_dialog(&name.to_string()))
+            {
+                self.dialog = Some((hwnd, el));
+                return true;
+            }
+        }
+        false
     }
 
     fn locate(&mut self, hwnd: isize) -> Option<Slot> {
@@ -583,7 +652,7 @@ impl Worker {
         Some(body)
     }
 
-    fn find_body(&self, hwnd: isize) -> Option<IUIAutomationElement> {
+    fn find_body(&mut self, hwnd: isize) -> Option<IUIAutomationElement> {
         let root = unsafe { self.automation.ElementFromHandle(HWND(hwnd as _)) }.ok()?;
         let edits = unsafe { root.FindAll(TreeScope_Descendants, &self.edit_condition) }.ok()?;
         let len = unsafe { edits.Length() }.ok()?;
@@ -602,6 +671,11 @@ impl Worker {
                 .map(|b| b.0 != 0)
                 .unwrap_or(true);
             if offscreen {
+                continue;
+            }
+            let visible_editor =
+                unsafe { edit.CurrentBoundingRectangle() }.is_ok_and(|r| !rect_is_empty(r));
+            if !visible_editor {
                 continue;
             }
             let mut current = edit;
@@ -641,6 +715,9 @@ impl Worker {
                     return Some(parent);
                 }
             }
+            // Preserve automatic fallback only for a visible editor whose
+            // layout has actually changed, never for a detached editor.
+            self.unknown_layout = true;
         }
         None
     }
@@ -683,6 +760,47 @@ fn control_condition(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_hides_cached_toolbar_and_floating_modes() {
+        assert!(is_dialog("codex-dialog z-50 outline-none"));
+        assert!(is_dialog("fixed codex-dialog"));
+        assert!(!is_dialog("Popover-Tdjgqb text-sm"));
+        assert!(!is_dialog("codex-dialog-trigger"));
+        let slot = Slot {
+            x: 820,
+            y: 922,
+            width: 474,
+            dpi: 120,
+        };
+        assert_eq!(placement(true, false, Some(slot), true), None);
+        assert_eq!(placement(true, true, None, false), None);
+        assert_eq!(placement(false, false, None, false), None);
+        assert_eq!(
+            placement(false, false, Some(slot), false),
+            Some(Placement::Anchored(slot))
+        );
+    }
+
+    #[test]
+    fn fallback_needs_visible_unknown_layout_or_explicit_floating_mode() {
+        assert_eq!(
+            placement(false, false, None, true),
+            Some(Placement::Floating)
+        );
+        assert_eq!(
+            placement(false, true, None, false),
+            Some(Placement::Floating)
+        );
+        let narrow = Slot {
+            width: 0,
+            ..Slot::default()
+        };
+        assert_eq!(
+            placement(false, false, Some(narrow), true),
+            Some(Placement::Anchored(narrow))
+        );
+    }
 
     fn r(x: f64, y: f64, w: f64, h: f64) -> RectF {
         RectF::new(x, y, x + w, y + h)

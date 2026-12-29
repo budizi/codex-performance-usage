@@ -37,7 +37,7 @@ pub fn run(dest: &Path, key: Target, start: Instant) -> Option<()> {
     use std::io::Write;
     let feed = Arc::new(Feed::default());
     let tx = start_workers(0, feed.clone(), false);
-    tx.send(Some(key)).ok()?;
+    tx.target.send(Some(key)).ok()?;
     let mut first = None;
     let mut replay = None;
     let mut watch = None::<(Duration, u64, i32, i32)>;
@@ -66,7 +66,9 @@ pub fn run(dest: &Path, key: Target, start: Instant) -> Option<()> {
         if id != frame.id {
             return None;
         }
-        let (_, slot, at) = anchor?;
+        let (_, Placement::Anchored(slot), at) = anchor? else {
+            return None;
+        };
         if at.elapsed() > Duration::from_secs(6) {
             return None;
         }
