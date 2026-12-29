@@ -5,8 +5,8 @@
 <p align="center"><strong>Codex的DSH底部性能与用量状态栏</strong></p>
 <p align="center">界面移植自 <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> 底部状态栏，让 Codex 看着也很舒服。</p>
 <p align="center">
-  <strong><a href="https://github.com/budizi/codex-performance-usage/releases/download/v2.0.2/codex-performance-usage-2.0.2-win-x64.zip">下载 v2.0.2 便携 ZIP · Windows x64 · 558 KiB</a></strong>
-  · <a href="https://github.com/budizi/codex-performance-usage/releases/tag/v2.0.2">更新说明与校验文件</a>
+  <strong><a href="https://github.com/budizi/codex-performance-usage/releases/download/v2.0.3/codex-performance-usage-2.0.3-win-x64.zip">下载 v2.0.3 便携 ZIP · Windows x64 · 559 KiB</a></strong>
+  · <a href="https://github.com/budizi/codex-performance-usage/releases/tag/v2.0.3">更新说明与校验文件</a>
   · <a href="native/README.zh.md">使用与移除</a>
 </p>
 <p align="center"><strong>打开 ZIP，只需把 <code>CodexPerformanceUsage.exe</code> 拖到固定文件夹，双击即可使用。</strong><br>主程序仅 646 KiB，无需安装，无需解压其他文件。</p>
@@ -22,7 +22,7 @@
 
 在 Codex 输入框旁查看回复速度、Token 用量、缓存命中率和上下文占用。底栏使用 Rust 和 Windows 原生窗口重新绘制，无需安装 .NET。切到其他应用时自动隐藏，空间不足时先精简为图标。
 
-**v2.0.2 修复了图片预览时底栏移位、反复闪现的问题。** 打开聊天里的图片时，底栏和详情卡会暂时隐藏。关闭预览后，底栏会回到输入框旁。
+**v2.0.3 修复了「本聊周耗估算」一直显示「—」、账号周用量停在旧值的问题。** 当日志中的周重置时间短暂偏移时，底栏会结合前后记录和已用比例判断周期，继续计入同一周的聊天用量。
 
 ## 开始使用
 
@@ -32,9 +32,11 @@
 2. 打开下载的 ZIP，把 `CodexPerformanceUsage.exe` 拖到固定文件夹，例如 `E:\Apps\CodexPerformanceUsage`。
 3. 双击拖出的 EXE，切回 Codex，底栏就会出现在输入框旁。
 
-| v2.0.2 文件大小 | 体积 |
+**从 v2.0.2 升级**　右键底栏选择「退出底栏」，用新版 EXE 替换原文件，再双击启动。保留原目录下的 `quota-v2`，程序会自动重新计算，无需清缓存或重启 Codex。
+
+| v2.0.3 文件大小 | 体积 |
 | --- | ---: |
-| ZIP 下载包 | 约 558 KiB |
+| ZIP 下载包 | 约 559 KiB |
 | 仅拖出主程序即可运行 | **646 KiB** |
 | 完整解压，含主程序、说明与许可 | 约 3.13 MiB |
 

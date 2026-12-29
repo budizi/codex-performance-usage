@@ -9,6 +9,8 @@ use std::{
 pub const WEEK: i64 = 604800;
 const SHORT: i64 = 18000;
 const SLOP: i64 = 90;
+// Weekly snapshots can drift by several minutes even at unchanged usage.
+const WEEK_DRIFT: u64 = 300;
 pub fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -162,14 +164,20 @@ fn median(xs: &mut [f64]) -> f64 {
     xs.sort_unstable_by(f64::total_cmp);
     (xs[xs.len() / 2] + xs[(xs.len() - 1) / 2]) * 0.5
 }
-type Point<'a> = (&'a Row, bool);
+struct Point<'a> {
+    row: &'a Row,
+    mine: bool,
+    // Effective deadline for this replay only. Never alter the cached snapshot.
+    reset: i64,
+}
 fn calibrate(rows: &[Point]) -> Fit {
     let mut sum = 0.;
     let mut high = -1.;
     let mut marks = Vec::new();
     let mut rates = Vec::new();
     let mut count = 0;
-    for &(p, _) in rows {
+    for point in rows {
+        let p = point.row;
         let used = p.week.used;
         if p.unknown || (high >= 0. && used - high > 1.01) {
             marks.clear()
@@ -215,18 +223,18 @@ fn compatible(a: u64, b: u64) -> bool {
     a == 0 || b == 0 || a == b
 }
 fn split(rows: &[Point]) -> (usize, u64) {
-    let Some((last, _)) = rows.last() else {
+    let Some(last) = rows.last() else {
         return (0, 0);
     };
-    let mut plan = last.plan;
+    let mut plan = last.row.plan;
     let mut start = rows.len() - 1;
     for i in (0..start).rev() {
-        let p = rows[i].0;
-        if (p.week.reset - last.week.reset).abs() > SLOP
+        let p = rows[i].row;
+        let next = rows[i + 1].row;
+        if rows[i].reset.abs_diff(last.reset) > SLOP as u64
             || !compatible(plan, p.plan)
-            || (p.week.used > rows[i + 1].0.week.used + 0.001
-                && (p.week.used - rows[i + 1].0.week.used > 1.01
-                    || rows[i + 1].0.ms - p.ms > 90000))
+            || (p.week.used > next.week.used + 0.001
+                && (p.week.used - next.week.used > 1.01 || next.ms - p.ms > 90000))
         {
             break;
         }
@@ -243,29 +251,47 @@ fn split(rows: &[Point]) -> (usize, u64) {
 #[derive(Default)]
 struct Deadlines {
     old: Vec<i64>,
-    current: i64,
+    current: Limit,
+    confirmed: bool,
     plan: u64,
 }
 impl Deadlines {
-    fn accept(&mut self, end: i64, plan: u64) -> bool {
+    fn accept(&mut self, mut limit: Limit, plan: u64, weekly_at: Option<i64>) -> Option<Limit> {
         if !compatible(plan, self.plan) {
-            self.old.clear();
-            self.current = 0;
+            *self = Self::default();
         }
         if plan != 0 {
             self.plan = plan
         }
-        if end == 0 || self.old.iter().any(|&e| e.abs_diff(end) <= SLOP as u64) {
-            return false;
+        if limit.reset == 0
+            || self
+                .old
+                .iter()
+                .any(|&e| e.abs_diff(limit.reset) <= SLOP as u64)
+        {
+            return None;
         }
-        if self.current != 0 && self.current.abs_diff(end) > SLOP as u64 {
+        let current = self.current;
+        let drift = current.reset.abs_diff(limit.reset);
+        // Check retired deadlines first. A late pre-reset snapshot can have higher
+        // usage, but must never be folded into the replacement window.
+        if self.confirmed
+            && weekly_at.is_some_and(|at| at < current.reset)
+            && drift > SLOP as u64
+            && drift <= WEEK_DRIFT
+            && limit.used >= current.used
+        {
+            limit.reset = current.reset;
+        }
+        self.confirmed = current.reset != 0 && current.reset.abs_diff(limit.reset) <= SLOP as u64;
+        if current.reset != 0 && !self.confirmed {
             if self.old.len() >= 16 {
                 self.old.remove(0);
             }
-            self.old.push(self.current);
+            self.old.push(current.reset);
         }
-        self.current = end;
-        true
+        self.current = limit;
+        Some(limit)
     }
 }
 
@@ -275,8 +301,13 @@ pub fn compute(local: &[Row], others: &[Row], now: i64) -> Summary {
         .map(|r| (r, true))
         .chain(others.iter().map(|r| (r, false)))
         .filter(|(r, _)| r.ms / 1000 >= now - WEEK * 2 - 120 && r.ms / 1000 <= now + 60)
+        .map(|(row, mine)| Point {
+            row,
+            mine,
+            reset: row.week.reset,
+        })
         .collect();
-    rows.sort_by_key(|(r, _)| r.ms);
+    rows.sort_by_key(|p| p.row.ms);
     let mut result = Summary {
         note: "等待周额度快照",
         ..Default::default()
@@ -284,43 +315,51 @@ pub fn compute(local: &[Row], others: &[Row], now: i64) -> Summary {
     let plan = rows
         .iter()
         .rev()
-        .find_map(|(r, _)| (r.plan != 0).then_some(r.plan))
+        .find_map(|p| (p.row.plan != 0).then_some(p.row.plan))
         .unwrap_or(0);
     let mut weekly = Deadlines::default();
     let mut short = Deadlines::default();
-    rows.retain(|(r, _)| {
+    rows.retain_mut(|point| {
+        let r = point.row;
         if !compatible(r.plan, short.plan) {
             result.short = None;
         }
-        if short.accept(r.short.reset, r.plan) {
-            result.short =
-                (r.short.reset > now && r.short.reset <= now + SHORT + 180).then_some(r.short);
+        if let Some(limit) = short.accept(r.short, r.plan, None) {
+            result.short = (limit.reset > now && limit.reset <= now + SHORT + 180).then_some(limit);
         }
-        weekly.accept(r.week.reset, r.plan)
+        let Some(week) = weekly.accept(r.week, r.plan, Some(r.ms / 1000)) else {
+            return false;
+        };
+        point.reset = week.reset;
+        true
     });
-    let Some((last, _)) = rows.last() else {
+    let Some(last) = rows.last() else {
         return result;
     };
-    if last.week.reset <= now || !compatible(last.plan, plan) {
+    if last.reset <= now || !compatible(last.row.plan, plan) {
         result.note = "等待新周期快照";
         return result;
     }
 
     let (start, plan) = split(&rows);
     let cycle = &rows[start..];
-    let mut latest = last.week;
-    for (r, _) in cycle
+    let mut latest = Limit {
+        reset: last.reset,
+        used: last.row.week.used,
+    };
+    for point in cycle
         .iter()
         .rev()
-        .take_while(|(r, _)| last.ms - r.ms <= 90000)
+        .take_while(|p| last.row.ms - p.row.ms <= 90000)
     {
-        latest.used = latest.used.max(r.week.used)
+        latest.used = latest.used.max(point.row.week.used)
     }
     result.week = Some(latest);
     let mut weight = 0.;
     let mut unknown = false;
-    for &(p, mine) in cycle {
-        if mine {
+    for point in cycle {
+        if point.mine {
+            let p = point.row;
             result.steps += p.steps;
             weight += p.weight;
             unknown |= p.unknown
@@ -332,10 +371,10 @@ pub fn compute(local: &[Row], others: &[Row], now: i64) -> Summary {
     // An early reset can replace an unexpired deadline. Require the same identified plan.
     if fit.marks < 4 && start > 0 && plan != 0 {
         let (prev, old_plan) = split(&rows[..start]);
-        let old = rows[start - 1].0;
+        let old = &rows[start - 1];
         if old_plan == plan
-            && last.week.reset > old.week.reset + SLOP
-            && last.week.reset - old.week.reset <= WEEK + SLOP
+            && last.reset > old.reset + SLOP
+            && last.reset - old.reset <= WEEK + SLOP
         {
             let baseline = calibrate(&rows[prev..start]);
             if baseline.marks >= 6 && baseline.spread < 0.25 && baseline.unit > 0. {
@@ -432,6 +471,59 @@ mod tests {
         (0..=9)
             .map(|i| sample(1000 + i, 400000, i as f64, 10.))
             .collect()
+    }
+    #[test]
+    fn weekly_deadline_spike_keeps_chat_steps_and_later_snapshots() {
+        for offset in [96, 217, -131] {
+            let mut spike = sample(1042, 400000 + offset, 9., 1.);
+            spike.plan = 0;
+            spike.short = Limit {
+                used: 7.,
+                reset: 9000,
+            };
+            let before = compute(&[spike], &past(), 1042);
+            assert_eq!(before.week.unwrap().reset, 400000);
+            assert_eq!(before.estimate, Some(0.1));
+            let after = sample(1049, 400001, 10., 2.);
+            let s = compute(&[spike, after], &past(), 1050);
+            assert_eq!(s.week, Some(after.week));
+            assert_eq!(s.short, Some(spike.short));
+            assert_eq!(s.steps, 2);
+            assert_eq!(s.estimate, Some(0.3));
+            let peer = compute(&[after], &[past(), vec![spike]].concat(), 1050);
+            assert_eq!(peer.steps, 1);
+            assert_eq!(peer.estimate, Some(0.2));
+        }
+    }
+    #[test]
+    fn nearby_real_reset_rejects_late_old_week() {
+        let new = sample(1042, 400096, 0., 2.);
+        let confirmed = sample(1046, 400096, 0., 1.);
+        let late = sample(1049, 400000, 9., 10.);
+        let s = compute(&[new, confirmed, late], &past(), 1050);
+        assert_eq!(s.week, Some(new.week));
+        assert_eq!(s.steps, 2);
+        assert_eq!(s.estimate, Some(0.3));
+    }
+    #[test]
+    fn weekly_drift_does_not_cross_plan_expiry_or_window_boundaries() {
+        for (time, delta, plan) in [(1042, 96, 2), (400001, 96, 1), (1042, 301, 1)] {
+            let mut next = sample(time, 400000 + delta, 9., 1.);
+            next.plan = plan;
+            let s = compute(&[next], &past(), time);
+            assert_eq!(s.week, Some(next.week));
+            assert_eq!(s.steps, 1);
+            assert_eq!(s.marks > 0, plan == 1);
+        }
+        let mut rows = past();
+        for row in &mut rows {
+            row.short = Limit {
+                used: 3.,
+                reset: 8000,
+            };
+        }
+        rows[9].short.reset += 96;
+        assert_eq!(compute(&rows, &[], 1010).short, Some(rows[9].short));
     }
     #[test]
     fn short_reset_rejects_delayed_snapshot_without_resetting_week() {
