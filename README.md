@@ -5,11 +5,11 @@
 <p align="center"><strong>Codex的DSH底部性能与用量状态栏</strong></p>
 <p align="center">界面移植自 <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> 底部状态栏，让 Codex 看着也很舒服。</p>
 <p align="center">
-  <strong><a href="https://github.com/budizi/codex-performance-usage/releases/download/v2.0.1/codex-performance-usage-2.0.1-win-x64.zip">下载 v2.0.1 便携 ZIP · Windows x64</a></strong>
+  <strong><a href="https://github.com/budizi/codex-performance-usage/releases/download/v2.0.1/codex-performance-usage-2.0.1-win-x64.zip">下载 v2.0.1 便携 ZIP · Windows x64 · 556 KiB</a></strong>
   · <a href="https://github.com/budizi/codex-performance-usage/releases/tag/v2.0.1">更新说明与校验文件</a>
   · <a href="native/README.zh.md">使用与移除</a>
 </p>
-<p align="center"><strong>打开 ZIP，只需把 <code>CodexPerformanceUsage.exe</code> 拖到固定文件夹，双击即可使用。</strong><br>无需安装，无需解压其他文件。</p>
+<p align="center"><strong>打开 ZIP，只需把 <code>CodexPerformanceUsage.exe</code> 拖到固定文件夹，双击即可使用。</strong><br>主程序仅 636.5 KiB，无需安装，无需解压其他文件。</p>
 
 <p align="center">
   <picture>
@@ -30,7 +30,13 @@
 2. 打开下载的 ZIP，把 `CodexPerformanceUsage.exe` 拖到固定文件夹，例如 `E:\Apps\CodexPerformanceUsage`。
 3. 双击拖出的 EXE，切回 Codex，底栏就会出现在输入框旁。
 
-主程序约 637 KiB。`说明与许可` 文件夹供查阅，分享时请保留完整 ZIP。
+| v2.0.1 文件大小 | 体积 |
+| --- | ---: |
+| ZIP 下载包 | 约 556 KiB |
+| 仅拖出主程序即可运行 | **636.5 KiB** |
+| 完整解压，含主程序、说明与许可 | 约 3.12 MiB |
+
+以上均不含运行时生成的额度缓存。分享时请保留完整 ZIP。
 
 **能直接在压缩包里双击吗？** 部分压缩工具会先提取临时副本再启动。检测到程序位于系统临时目录时，底栏仅供临时使用，不会登记随启，额度校准也只在内存中进行。长期使用请先拖出 EXE。
 
