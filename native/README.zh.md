@@ -19,12 +19,6 @@
 
 在固定目录首次运行默认开启「随 Codex 启动」，可在右键菜单取消。额度缓存保存在 EXE 旁的 `quota-v2` 文件夹，建议另留 8 MiB，按需写入，不预占空间。目录不可写时仅在内存中计算。
 
-## 升级与移除
-
-- **从 v2 升级**　右键退出旧底栏，将新 EXE 拖到原目录替换旧文件，再双击运行。原来的随启选择会保留。
-- **从 1.x 升级**　先关闭旧版随启并退出旧底栏，再使用新版。
-- **移除**　退出底栏，在程序目录打开 PowerShell，运行 `Start-Process .\CodexPerformanceUsage.exe -ArgumentList --remove-follow -Wait` 移除随启任务，再删除 EXE 和自己的缓存文件。
-
 ## 使用
 
 左键单击任意一段打开对应详情，再次单击收起。窗口变窄时保留图标，空间不足时暂时隐藏。右键可切换随启或选择「退出底栏」。切换到其他程序或最小化时底栏隐藏。宿主窗口关闭后退出。
@@ -46,7 +40,11 @@
 
 命令行可用 `--enable-follow` 和 `--disable-follow` 管理同一开关。用 `--follow-status` 查询时，退出码 0 表示已启用，3 表示未创建或已关闭，1 表示检查失败。
 
-可以运行 `--repair-follow` 检查路径，任务不存在时会默认启用。移除任务后再次双击会按首次启动处理。
+可以运行 `--repair-follow` 检查路径，任务不存在时会默认启用。
+
+## 移除
+
+退出底栏，在程序目录打开 PowerShell，运行 `Start-Process .\CodexPerformanceUsage.exe -ArgumentList --remove-follow -Wait` 移除随启任务，再删除 EXE 和自己的缓存文件。移除任务后再次双击 EXE 会按首次启动处理。
 
 ## 怎样看读数
 
