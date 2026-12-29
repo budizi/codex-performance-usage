@@ -183,7 +183,38 @@ impl Drop for Apartment {
     }
 }
 
+// Opening an EXE in an archive normally launches a copy under a temporary
+// directory. Never persist that copy in Task Scheduler.
+fn under_dir(exe: &Path, root: &Path) -> bool {
+    root.is_absolute()
+        && root.parent().is_some()
+        && exe.ancestors().skip(1).any(|p| {
+            p.to_string_lossy()
+                .eq_ignore_ascii_case(&root.to_string_lossy())
+        })
+}
+pub fn temporary() -> bool {
+    static TEMP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *TEMP.get_or_init(|| {
+        let Ok(exe) = std::env::current_exe() else {
+            return true;
+        };
+        let local = std::env::var_os("LOCALAPPDATA").map(|root| PathBuf::from(root).join("Temp"));
+        [
+            Some(std::env::temp_dir()),
+            std::env::var_os("TEMP").map(PathBuf::from),
+            local,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|root| under_dir(&exe, &root))
+    })
+}
+
 pub fn configure(action: Action) -> Result<bool, String> {
+    if temporary() {
+        return Err("请先将主程序从临时目录拖到固定文件夹，再设置随启。".into());
+    }
     let user = sid()?;
     let exe = std::env::current_exe().map_err(|_| "无法确定程序位置。")?;
     let name = BSTR::from(format!("Codex Performance Usage - {user}").as_str());
@@ -254,6 +285,17 @@ fn configure_task(action: Action, user: String, exe: PathBuf, name: BSTR) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn temporary_paths_use_directory_boundaries() {
+        let root = Path::new(r"E:\Temp");
+        assert!(under_dir(Path::new(r"e:\TEMP\7zO123\app.exe"), root));
+        assert!(under_dir(Path::new(r"E:\Temp\Temp1_App.zip\app.exe"), root));
+        assert!(!under_dir(Path::new(r"E:\TemporaryApps\app.exe"), root));
+        assert!(!under_dir(
+            Path::new(r"E:\Tools\app.exe"),
+            Path::new(r"E:\")
+        ));
+    }
     #[test]
     #[ignore = "creates and removes an isolated Windows test task"]
     fn scheduler_roundtrip() {

@@ -1,12 +1,16 @@
 """Packaged EXE acceptance. Synthetic chat data, two owners and independent deadlines."""
 from compare import environment
 from pathlib import Path
-import datetime, json, os, sqlite3, subprocess, sys, tempfile, time, uuid
+import datetime, json, os, shutil, sqlite3, subprocess, sys, tempfile, time, uuid
 
 def run(exe, root):
     me, peer, other = [str(uuid.uuid4()) for _ in range(3)]
     env = environment(root, me)
     assert env.get("LOCALAPPDATA") == str(root), "Set CPU_QA_PID to the desktop host process ID"
+    # The portable copy should sit outside the simulated archive extractor's temp tree.
+    scratch=root/"Temp"
+    scratch.mkdir(exist_ok=True)
+    env.update(TMP=str(scratch),TEMP=str(scratch),TMPDIR=str(scratch))
     now = int(time.time())
     old, new = now + 380000, now + 500000
     sessions = root/"sessions"
@@ -61,4 +65,22 @@ def run(exe, root):
 
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        run(Path(sys.argv[1]).resolve(),Path(tmp))
+        root=Path(tmp)
+        exe=Path(sys.argv[1]).resolve()
+        if "--local-cache" in sys.argv:
+            portable=root/"Temp"/"7zO123" if "--temporary" in sys.argv else root/"便携 位置"
+            portable.mkdir(parents=True)
+            exe=Path(shutil.copy2(exe,portable))
+            cache=portable/"quota-v2"
+            if "--blocked" in sys.argv:
+                cache.write_bytes(b"unavailable")
+        run(exe,root)
+        if "--local-cache" in sys.argv:
+            assert not (root/"CodexPerformanceUsage"/"quota-v2").exists()
+            if "--temporary" in sys.argv:
+                assert not cache.exists()
+            elif "--blocked" in sys.argv:
+                assert cache.read_bytes()==b"unavailable"
+            else:
+                assert any(cache.glob("cpu-*.bin"))
+            print("OK: executable-relative cache or in-memory fallback")

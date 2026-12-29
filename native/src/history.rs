@@ -9,22 +9,23 @@ use std::{
     collections::HashMap,
     fs,
     io::{Read, Write},
+    os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::mpsc,
     thread,
     time::Duration,
 };
 const MAX: usize = 32768;
-fn cache_path(path: &Path) -> Option<PathBuf> {
-    let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    if !root.is_absolute() {
+fn cache_dir(exe: &Path) -> Option<PathBuf> {
+    if !exe.is_absolute() {
         return None;
     }
-    Some(
-        root.join("CodexPerformanceUsage")
-            .join("quota-v2")
-            .join(format!("{:016x}.bin", quota::key(path))),
-    )
+    let dir = exe.parent()?.join("quota-v2");
+    match fs::symlink_metadata(&dir) {
+        Ok(m) if m.is_dir() && m.file_attributes() & 0x400 == 0 => Some(dir),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(dir),
+        _ => None,
+    }
 }
 fn save(path: &Path, stamp: u64, rows: &[Row]) -> Option<()> {
     if rows.len() > MAX {
@@ -117,6 +118,11 @@ pub struct History {
 impl History {
     fn refresh(&mut self, id: &str, slow: bool) -> Option<Vec<Row>> {
         let paths = route::peers(id).unwrap_or_default();
+        let cache_root = if crate::follow::temporary() {
+            None
+        } else {
+            std::env::current_exe().ok().and_then(|p| cache_dir(&p))
+        };
         let mut next = HashMap::new();
         let mut count = 0;
         let mut changed = false;
@@ -134,7 +140,9 @@ impl History {
             let mut entry = self.entries.remove(&path).unwrap_or_default();
             if entry.stamp != stamp {
                 changed = true;
-                let cache = cache_path(&path);
+                let cache = cache_root
+                    .as_ref()
+                    .map(|d| d.join(format!("cpu-{:016x}.bin", quota::key(&path))));
                 if let Some(rows) = cache.as_ref().and_then(|p| load(p, stamp)) {
                     entry.rows = rows;
                     entry.reader = None;
@@ -246,6 +254,28 @@ pub fn worker() -> (mpsc::Sender<Request>, mpsc::Receiver<Message>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cache_follows_executable_and_rejects_blocked_directory() {
+        let exe = std::env::temp_dir()
+            .join(format!("cpu-cache-{}-{}", std::process::id(), quota::now()))
+            .join("中文 目录")
+            .join("bar.exe");
+        let root = exe.parent().unwrap();
+        let dir = cache_dir(&exe).unwrap();
+        assert_eq!(dir, root.join("quota-v2"));
+        assert!(cache_dir(Path::new("relative.exe")).is_none());
+        let cache = dir.join("cpu-0123456789abcdef.bin");
+        save(&cache, 42, &[]).unwrap();
+        assert_eq!(load(&cache, 42).unwrap().len(), 0);
+        fs::remove_file(cache).unwrap();
+        fs::remove_dir(&dir).unwrap();
+        assert!(!dir.exists());
+        fs::write(&dir, b"blocked").unwrap();
+        assert!(cache_dir(&exe).is_none());
+        fs::remove_file(dir).unwrap();
+        fs::remove_dir(root).unwrap();
+        fs::remove_dir(root.parent().unwrap()).unwrap();
+    }
     #[test]
     fn peer_history_does_not_revive_delayed_week() {
         let mut h = History::default();

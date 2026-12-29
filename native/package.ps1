@@ -71,26 +71,25 @@ if (-not (Test-Path -LiteralPath $cargoExe -PathType Leaf)) {
 }
 
 $null = New-Item -ItemType Directory -Path $releaseDir -Force
+$docs = Join-Path $releaseDir '说明与许可'
+$null = New-Item -ItemType Directory -Path $docs
+Copy-Item -LiteralPath $cargoExe -Destination (Join-Path $releaseDir $exeName)
 
 $copies = @(
-    @{ Source = $cargoExe; Name = $exeName }
     @{ Source = $readme; Name = 'README.zh.md' }
     @{ Source = $license; Name = 'LICENSE' }
     @{ Source = $thirdParty; Name = 'THIRD-PARTY.txt' }
     @{ Source = $rustNotice; Name = 'RUST-NOTICES.html' }
 )
 foreach ($item in $copies) {
-    Copy-Item -LiteralPath $item.Source -Destination (Join-Path $releaseDir $item.Name)
+    Copy-Item -LiteralPath $item.Source -Destination (Join-Path $docs $item.Name)
 }
 
 $zipName = "codex-performance-usage-$version-win-x64.zip"
 $zipPath = Join-Path $releaseDir $zipName
 $archiveFiles = @(
     (Join-Path $releaseDir $exeName)
-    (Join-Path $releaseDir 'README.zh.md')
-    (Join-Path $releaseDir 'LICENSE')
-    (Join-Path $releaseDir 'THIRD-PARTY.txt')
-    (Join-Path $releaseDir 'RUST-NOTICES.html')
+    $docs
 )
 Compress-Archive -LiteralPath $archiveFiles -DestinationPath $zipPath -CompressionLevel Optimal
 

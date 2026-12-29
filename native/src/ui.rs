@@ -214,7 +214,8 @@ unsafe fn exit_menu(owner: HWND, coords: LPARAM, demo: bool) -> bool {
         y: (coords >> 16) as i16 as i32,
     };
     let mut choice = 0;
-    let follow = if demo {
+    let temporary = !demo && follow::temporary();
+    let follow = if demo || temporary {
         Ok(false)
     } else {
         follow::configure(follow::Action::Status)
@@ -227,9 +228,14 @@ unsafe fn exit_menu(owner: HWND, coords: LPARAM, demo: bool) -> bool {
         };
         AppendMenuW(
             menu,
-            MF_STRING | flags,
+            MF_STRING | flags | if temporary { MF_GRAYED } else { 0 },
             FOLLOW as usize,
-            wide("随 Codex 启动").as_ptr(),
+            wide(if temporary {
+                "移出临时目录后可开启随启"
+            } else {
+                "随 Codex 启动"
+            })
+            .as_ptr(),
         );
     }
     if ClientToScreen(owner, &mut pt) != 0
@@ -375,7 +381,7 @@ pub fn run(cmd: &str) {
             }
             return;
         }
-        if cmd.is_empty() {
+        if cmd.is_empty() && !follow::temporary() {
             if let Err(reason) = follow::configure(follow::Action::FirstRun) {
                 report(&format!(
                     "未能开启随 Codex 启动。{reason}\n仍可手动使用底栏。"
