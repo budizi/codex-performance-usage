@@ -34,12 +34,6 @@ host.txt
 mount-test.json
 layout.txt
 *.png
-!/assets/usage-demo.png
-!/assets/overview.png
-!/assets/calls.png
-!/assets/welcome.png
-!/assets/summary.png
-!/assets/steps-dark.png
 *.mp4
 *.npz
 

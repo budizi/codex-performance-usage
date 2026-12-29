@@ -78,7 +78,7 @@ fn main() {
     // The standalone Rust GNU distribution has an assembler but no RC compiler.
     // Emit the standard PE resource tree (type -> identifier -> neutral language)
     // in LLVM assembly. The linker supplies the image-relative addresses.
-    const ICON: &str = "../src/CodexPulse/Pulse.ico";
+    const ICON: &str = "assets/Pulse.ico";
     println!("cargo:rerun-if-changed={ICON}");
     let ico = fs::read(ICON).unwrap();
     assert_eq!(&ico[..4], &[0, 0, 1, 0]);

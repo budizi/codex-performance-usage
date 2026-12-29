@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src/CodexPulse/Pulse.svg" width="88" height="88" alt="指令鲸应用图标">
+  <img src="native/assets/Pulse.svg" width="88" height="88" alt="指令鲸应用图标">
 </p>
 <h1 align="center">Codex Performance &amp; Usage</h1>
 <p align="center"><strong>Codex的DSH底部性能与用量状态栏</strong></p>
@@ -64,6 +64,6 @@
 
 ## 构建与许可
 
-使用 Windows x64、Rust stable 和 PowerShell 7，在仓库根目录运行 `./native/package.ps1`。脚本运行测试、构建正式程序并生成便携 ZIP 和 SHA-256 校验文件。v2 源码位于 [native](native/)，旧版 .NET 构建脚本仅用于 1.x。
+源码位于 [native](native/)。在 Windows x64 上安装 Rust stable 和 PowerShell 7 后，在仓库根目录运行 `./native/package.ps1`。脚本运行测试、构建正式程序并生成便携 ZIP 和 SHA-256 校验文件。
 
 本项目采用 [MIT 许可](LICENSE)。分发时请保留[第三方声明](native/THIRD-PARTY.txt)和包内 Rust 许可。
