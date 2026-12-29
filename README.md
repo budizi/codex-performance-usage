@@ -1,57 +1,55 @@
-# codex-performance-usage
+<p align="center">
+  <img src="src/CodexPulse/Pulse.svg" width="88" height="88" alt="指令鲸应用图标">
+</p>
+<h1 align="center">Codex Performance &amp; Usage</h1>
+<p align="center">在 Codex 输入框旁，随时查看回复速度、Token 用量、缓存命中率和上下文占用。</p>
+<p align="center">
+  <strong><a href="https://github.com/budizi/codex-performance-usage/releases/download/v2.0.0/codex-performance-usage-2.0.0-win-x64.zip">下载 v2.0.0 · Windows x64</a></strong>
+  · <a href="https://github.com/budizi/codex-performance-usage/releases/tag/v2.0.0">更新说明与校验文件</a>
+  · <a href="native/README.zh.md">使用与卸载</a>
+</p>
 
-**Codex-Performance & usage** 是为喜欢 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 底部「性能与用量」状态栏、也想在 Codex 里用上同款体验的人做的。
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="proof/v2-dark.png">
+    <img src="proof/v2-light.png" width="960" alt="透明底栏及会话统计、用量与额度、上下文三张详情卡，使用演示数据">
+  </picture>
+</p>
 
-会话速度、Token 用量、本聊周耗估算和上下文占用都在输入框旁，平时扫一眼就能看到，想细看时点一下。读数就在手边，聊天也更顺手。界面默认使用简体中文。
+<p align="center"><a href="proof/v2-light.png">浅色截图</a> · <a href="proof/v2-dark.png">深色截图</a> · 图中并列展示三张详情卡，实际每次展开一张</p>
 
-## 下载与运行
+这是为 Microsoft Store 版 Codex 本地聊天制作的第三方 Windows 工具，界面受 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 启发。v2 使用 Rust 和 Windows 原生窗口，解压即可运行，无需安装 .NET。底栏跟随 Codex 窗口，切到其他应用时自动隐藏，空间不足时先精简为图标。
 
-打开 [GitHub Releases](https://github.com/budizi/codex-performance-usage/releases/latest)，在 Assets 选择 Windows x64 的 ZIP。
+## 开始使用
 
-| 下载包 | 适合 |
-| --- | --- |
-| `codex-performance-usage-1.0.1-win-x64.zip` | **推荐。** 内含所需的 .NET 运行时，解压即可运行。 |
-| `codex-performance-usage-1.0.1-win-x64-lite.zip` | 已安装 [.NET 10 Desktop Runtime（Windows x64）](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)，希望下载更小的文件。 |
+1. 在 **Windows 11 x64** 上将 [ZIP](https://github.com/budizi/codex-performance-usage/releases/download/v2.0.0/codex-performance-usage-2.0.0-win-x64.zip) 完整解压到固定目录。
+2. 打开 Codex，进入有用量记录的本地聊天，双击 `CodexPerformanceUsage.exe`，再切回 Codex。
+3. 左键单击底栏任意一段查看详情，再点一次收起。右键可切换「随 Codex 启动」或退出底栏。
 
-1. 将整个 ZIP 解压到一个可写的本地文件夹。
-2. 打开 Codex 桌面端的本地聊天，双击解压目录内的 **CodexPerformanceUsage.exe**。
-3. 找不到底栏时，在程序目录运行 `./CodexPerformanceUsage.exe --welcome` 打开设置。右键底栏可设置主题、随 Codex 启动和退出。
+首次手动运行会为当前用户创建 Windows 计划任务，默认开启随启。取消勾选后会记住选择。「退出底栏」只结束本次运行。找不到底栏时，再次双击程序可查看原因和处理建议。
 
-当前验证环境为 **Windows 11 x64、Microsoft Store 版 Codex 桌面端**。底栏依赖 Codex 的窗口布局和本机会话记录。宿主更新后，定位与数据兼容性可能需要调整。
+**从 1.x 升级**　先在旧版右键菜单或设置中关闭随启，退出旧版，再解压运行 v2。旧版设置不会自动迁移。[查看 1.x 说明](README-v1.md)
 
 ## 三段底栏
 
-| 单击 | 详情 |
-| --- | --- |
-| 速度表 | 会话轮数、请求步数、输出速度、模型档位、等待与工具耗时、平均首 Token 延迟 |
-| 圆柱 | 累计 Token、输入与缓存分项、输出、本聊周额度消耗估算 |
-| 圆环 | 上下文窗口占用、剩余量、估算分类、压缩次数 |
+| 位置 | 平时显示 | 点击展开 |
+| --- | --- | --- |
+| 左侧 · 会话统计 | 轮次、步数、回复速度 | 模型、首 Token 延迟、压缩次数和会话状态 |
+| 中间 · 用量与额度 | 累计 Token、缓存命中率 | 输入与输出明细、本聊周耗估算、账号周额度和 5 小时额度 |
+| 右侧 · 上下文 | 当前占用比例和圆环 | 最近请求的用量分布、容量与剩余空间 |
 
-再次单击、点击外部或切换会话可关闭详情。按住底栏约 0.2 秒后可水平拖动，松手保存位置。空间不足时底栏会缩为图标，失焦或最小化时会隐藏。明暗主题默认跟随 Windows。
+**缓存命中率**按本聊缓存读取量占总输入量的比例计算。缓存已计入输入，不会重复相加。**本聊周耗**根据本机记录和账号额度变化估算，可能受其他设备用量影响。额度重置后按新周期计算，样本不足时显示「—」。
 
-首次手动运行时，程序会为当前 Windows 用户默认开启「随 Codex 启动」。之后打开兼容的 Microsoft Store 版 Codex，底栏会自动启动，Codex 主窗口关闭后退出。
+**上下文占用**取自最近一次有效请求和日志记录的窗口容量。Codex 可能提前压缩。压缩完成后，底栏等待下一次有效请求更新占比，聊天累计 Token 继续保留。
 
-在设置页或底栏右键菜单取消勾选即可关闭。程序会保留已有安装的选择。若 Windows 阻止注册任务，仍可手动运行。移动文件夹或卸载前，可先在原目录关闭随启。
+## 本地数据与兼容性
 
-## 数据与估算
+程序只读访问本机 Codex 日志、会话索引和用量记录。生成过程中会通过 Windows 辅助功能读取可见回复的增长来估算速度。程序不上传数据，不保存聊天正文。额度校准会在本机缓存数值摘要，详见[数据与诊断](native/README.zh.md#数据与诊断)。
 
-- 程序在本机只读 Codex 日志、SQLite 会话索引和会话文件。实时估速通过 Windows 辅助功能读取正在生成的可见回复，可在设置中关闭。无需额外的 API 密钥。
-- 周耗是本聊天对整周额度的估算。程序用本机其他会话的额度跳点校准比例，其他聊天的消耗不会计入当前聊天。缺少样本或有效快照时显示「—」。跨设备、共享额度或缺失记录都会影响估算。
-- 上下文类别基于本机日志分词。报告中的「≈」表示估算，记录缺少数据时会显示「—」。
+深浅色跟随 Windows 应用主题。若 Codex 单独使用相反主题，文字对比度可能降低。Codex 的窗口布局或日志格式变化也可能影响定位和读数。
 
-## 构建
+## 构建与许可
 
-使用 PowerShell 7.2+ 和 .NET 10 SDK。发布目录须为空，`-SelfContained` 会把运行时随程序打包。
+使用 Windows x64、Rust stable 和 PowerShell 7，在仓库根目录运行 `./native/package.ps1`。脚本运行测试、构建正式程序并生成 ZIP 和 SHA-256 校验文件。v2 源码位于 [native](native/)，旧版 .NET 构建脚本仅用于 1.x。
 
-```powershell
-./build.ps1 -Destination ./publish/win-x64 -SelfContained
-./build.ps1 -Destination ./publish/win-x64-lite
-```
-
-[浅色校样](https://github.com/budizi/codex-performance-usage/blob/main/proof/light-100.png) · [深色校样](https://github.com/budizi/codex-performance-usage/blob/main/proof/dark-125.png)
-
-## 来源与许可
-
-本项目基于 [Codex Pulse v0.3.10](https://github.com/asthefool/codex-pulse/tree/1ff9ab13b9f0e4c03c10aff41019e4127ab0fd8d) 的 Windows 应用改造，沿用其中的部分会话采集、日志解析、窗口挂载和 WPF 代码，并保留原版权声明和 [MIT 许可](LICENSE)。
-
-三段底栏由本项目实现，DeepSeek Harness 提供了读数组织与交互的灵感。o200k_base 词表保留 [上游许可](https://github.com/budizi/codex-performance-usage/blob/main/src/CodexPulse/tiktoken-LICENSE.txt)。自包含发布包另附 .NET 运行时许可。
+项目源自 [Codex Pulse](https://github.com/asthefool/codex-pulse)，保留原版权声明与 [MIT 许可](LICENSE)。分发时请保留[第三方声明](native/THIRD-PARTY.txt)和包内 Rust 许可。

@@ -1,0 +1,42 @@
+{
+  "version": "2.0.0-alpha.3",
+  "logical_processors": 16,
+  "soak": [
+    {
+      "mode": "static",
+      "bytes": 278364175,
+      "cpu_pct_one_core": 0.6760205119117194,
+      "details": 3,
+      "estimate_at_us": 1073833,
+      "first_paint_us": 106630,
+      "full_at_us": 1073833,
+      "gdi": 3,
+      "peak_ws_bytes": 22831104,
+      "private_ws_bytes": 4571136,
+      "sampled_peak_private_bytes": 4571136,
+      "seconds": 30.0471652,
+      "slot_width": 452,
+      "updates": 0,
+      "version": "2.0.0-alpha.3",
+      "working_set_bytes": 21782528
+    },
+    {
+      "mode": "append",
+      "bytes": 278364175,
+      "cpu_pct_one_core": 1.9736535286880803,
+      "details": 3,
+      "estimate_at_us": 1080966,
+      "first_paint_us": 136679,
+      "full_at_us": 1080966,
+      "gdi": 3,
+      "peak_ws_bytes": 23347200,
+      "private_ws_bytes": 5054464,
+      "sampled_peak_private_bytes": 5087232,
+      "seconds": 30.083801,
+      "slot_width": 452,
+      "updates": 88,
+      "version": "2.0.0-alpha.3",
+      "working_set_bytes": 22220800
+    }
+  ]
+}

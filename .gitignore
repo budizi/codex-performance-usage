@@ -44,3 +44,6 @@ layout.txt
 *.npz
 
 !/proof/*.png
+
+/native/target/
+/native/dist/
